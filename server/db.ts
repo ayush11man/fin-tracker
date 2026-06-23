@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { eq, and, desc } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
+import { InsertUser, users, accounts, transactions, categories, Account, Transaction, Category, InsertAccount, InsertTransaction, InsertCategory } from "../drizzle/schema";
 import { ENV } from "./_core/env";
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -89,4 +89,127 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
-// TODO: add feature queries here as your schema grows.
+// Account queries
+export async function createAccount(userId: number, account: Omit<InsertAccount, 'userId'>) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  const result = await db.insert(accounts).values({
+    ...account,
+    userId,
+  });
+  return result;
+}
+
+export async function getAccountsByUserId(userId: number): Promise<Account[]> {
+  const db = await getDb();
+  if (!db) return [];
+  
+  return db.select().from(accounts).where(eq(accounts.userId, userId));
+}
+
+export async function getAccountById(userId: number, accountId: number): Promise<Account | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+  
+  const result = await db
+    .select()
+    .from(accounts)
+    .where(and(eq(accounts.userId, userId), eq(accounts.id, accountId)))
+    .limit(1);
+  
+  return result.length > 0 ? result[0] : undefined;
+}
+
+export async function updateAccount(userId: number, accountId: number, updates: Partial<Account>) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  return db
+    .update(accounts)
+    .set(updates)
+    .where(and(eq(accounts.userId, userId), eq(accounts.id, accountId)));
+}
+
+// Transaction queries
+export async function createTransaction(userId: number, transaction: Omit<InsertTransaction, 'userId'>) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  const result = await db.insert(transactions).values({
+    ...transaction,
+    userId,
+  });
+  return result;
+}
+
+export async function getTransactionsByUserId(userId: number, limit = 100, offset = 0): Promise<Transaction[]> {
+  const db = await getDb();
+  if (!db) return [];
+  
+  return db
+    .select()
+    .from(transactions)
+    .where(eq(transactions.userId, userId))
+    .orderBy(desc(transactions.date))
+    .limit(limit)
+    .offset(offset);
+}
+
+export async function getTransactionsByAccountId(userId: number, accountId: number): Promise<Transaction[]> {
+  const db = await getDb();
+  if (!db) return [];
+  
+  return db
+    .select()
+    .from(transactions)
+    .where(and(eq(transactions.userId, userId), eq(transactions.accountId, accountId)))
+    .orderBy(desc(transactions.date));
+}
+
+export async function getTransactionById(userId: number, transactionId: number): Promise<Transaction | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+  
+  const result = await db
+    .select()
+    .from(transactions)
+    .where(and(eq(transactions.userId, userId), eq(transactions.id, transactionId)))
+    .limit(1);
+  
+  return result.length > 0 ? result[0] : undefined;
+}
+
+// Category queries
+export async function createCategory(userId: number, category: Omit<InsertCategory, 'userId'>) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  const result = await db.insert(categories).values({
+    ...category,
+    userId,
+  });
+  return result;
+}
+
+export async function getCategoriesByUserId(userId: number): Promise<Category[]> {
+  const db = await getDb();
+  if (!db) return [];
+  
+  return db.select().from(categories).where(eq(categories.userId, userId));
+}
+
+export async function getCategoryById(userId: number, categoryId: number): Promise<Category | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+  
+  const result = await db
+    .select()
+    .from(categories)
+    .where(and(eq(categories.userId, userId), eq(categories.id, categoryId)))
+    .limit(1);
+  
+  return result.length > 0 ? result[0] : undefined;
+}
+
+// TODO: add more feature queries here as your schema grows.
