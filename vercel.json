@@ -1,0 +1,6 @@
+{
+  "buildCommand": "npx pnpm@9.12.0 build",
+  "installCommand": "npx pnpm@9.12.0 install --frozen-lockfile",
+  "outputDirectory": "dist",
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+}
