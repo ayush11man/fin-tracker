@@ -1,155 +1,124 @@
-import { ScrollView, Text, View, TouchableOpacity, FlatList, TextInput } from "react-native";
-import { ScreenContainer } from "@/components/screen-container";
-import { useAccounts, useCreateAccount, formatCurrency } from "@/hooks/use-finance-data";
 import { useRouter } from "expo-router";
-import { useColors } from "@/hooks/use-colors";
 import { useState } from "react";
+import { TouchableOpacity, ScrollView, Text, TextInput, View } from "react-native";
+
+import { Chip, ScreenHeader, SectionTitle } from "@/components/finance-ui";
+import { ScreenContainer } from "@/components/screen-container";
+import { IconSymbol } from "@/components/ui/icon-symbol";
+import { useColors } from "@/hooks/use-colors";
+import { ACCOUNT_TYPES, parseAmount, useFinance, useMoney } from "@/lib/finance-store";
+import { cn } from "@/lib/utils";
 
 export default function AccountsScreen() {
   const router = useRouter();
   const colors = useColors();
-  const { data: accounts = [], isLoading } = useAccounts();
-  const createAccountMutation = useCreateAccount();
+  const money = useMoney();
+  const { data, balances, totalBalance, addAccount } = useFinance();
   const [showForm, setShowForm] = useState(false);
-  const [formData, setFormData] = useState({ name: "", type: "Checking" });
+  const [name, setName] = useState("");
+  const [type, setType] = useState(ACCOUNT_TYPES[0]);
+  const [opening, setOpening] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
-  const handleCreateAccount = async () => {
-    if (formData.name.trim()) {
-      await createAccountMutation.mutateAsync({
-        name: formData.name,
-        type: formData.type,
-        currency: "USD",
-      });
-      setFormData({ name: "", type: "Checking" });
-      setShowForm(false);
+  const create = () => {
+    if (!name.trim()) return setError("Give the account a name.");
+    let openingBalance = 0;
+    if (opening.trim()) {
+      const negative = opening.trim().startsWith("-");
+      const parsed = parseAmount(opening.trim().replace(/^-/, ""));
+      if (parsed === null && opening.trim().replace(/^-/, "") !== "0") return setError("Opening balance must be a number.");
+      openingBalance = (parsed ?? 0) * (negative ? -1 : 1);
     }
+    addAccount({ name: name.trim(), type, openingBalance });
+    setName("");
+    setOpening("");
+    setType(ACCOUNT_TYPES[0]);
+    setError(null);
+    setShowForm(false);
   };
-
-  const accountTypes = ["Checking", "Savings", "Credit Card", "Investment", "Cash"];
 
   return (
     <ScreenContainer className="p-0">
-      <ScrollView contentContainerStyle={{ flexGrow: 1 }} className="bg-background">
-        {/* Header */}
-        <View className="bg-primary px-6 pt-6 pb-4">
-          <Text className="text-2xl font-bold text-white">Accounts</Text>
-          <Text className="text-sm text-white opacity-80 mt-1">
-            {accounts.length} account{accounts.length !== 1 ? "s" : ""}
-          </Text>
-        </View>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: 32 }} className="bg-background" keyboardShouldPersistTaps="handled">
+        <ScreenHeader title="Accounts" subtitle={`Total ${money(totalBalance)}`} />
 
-        {/* Accounts List */}
-        <View className="px-6 py-4 flex-1">
-          {isLoading ? (
-            <Text className="text-muted text-center py-8">Loading...</Text>
-          ) : accounts.length === 0 ? (
-            <View className="items-center py-8">
-              <Text className="text-muted text-center mb-4">No accounts yet</Text>
+        <View className="px-6 py-4 gap-3">
+          {data.accounts.map((a) => {
+            const bal = balances[a.id] ?? 0;
+            return (
               <TouchableOpacity
-                onPress={() => setShowForm(true)}
-                className="bg-primary px-6 py-2 rounded-full"
+                key={a.id}
+                onPress={() => router.push({ pathname: "/account", params: { id: a.id } })}
+                className="bg-surface border border-border rounded-xl p-4 flex-row items-center"
               >
-                <Text className="text-white font-semibold text-sm">Create Account</Text>
+                <View className="flex-1">
+                  <Text className="text-foreground font-semibold text-base">{a.name}</Text>
+                  <Text className="text-xs text-muted mt-0.5">{a.type}</Text>
+                </View>
+                <Text className={cn("font-bold text-lg mr-1", bal < 0 ? "text-error" : "text-foreground")}>
+                  {bal < 0 ? "−" : ""}
+                  {money(Math.abs(bal))}
+                </Text>
+                <IconSymbol name="chevron.right" size={22} color={colors.muted} />
               </TouchableOpacity>
-            </View>
-          ) : (
-            <FlatList
-              scrollEnabled={false}
-              data={accounts}
-              keyExtractor={(item) => item.id.toString()}
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  onPress={() => router.push(`../account-detail?id=${item.id}`)}
-                  className="bg-surface border border-border rounded-lg p-4 mb-3"
-                >
-                  <View className="flex-row justify-between items-start">
-                    <View className="flex-1">
-                      <Text className="text-foreground font-semibold text-base">
-                        {item.name}
-                      </Text>
-                      <Text className="text-xs text-muted mt-1">{item.type}</Text>
-                    </View>
-                    <Text className="text-primary font-bold text-lg">
-                      {formatCurrency(item.balance, item.currency)}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
-              )}
-            />
-          )}
+            );
+          })}
+          {data.accounts.length === 0 && <Text className="text-muted text-center py-6">No accounts yet.</Text>}
         </View>
 
-        {/* Add Account Button */}
-        {!showForm && (
-          <View className="px-6 py-4">
-            <TouchableOpacity
-              onPress={() => setShowForm(true)}
-              className="bg-primary rounded-lg py-4 items-center"
-            >
-              <Text className="text-white font-semibold text-base">+ Add Account</Text>
+        {!showForm ? (
+          <View className="px-6">
+            <TouchableOpacity onPress={() => setShowForm(true)} className="border border-primary border-dashed rounded-xl py-4 items-center">
+              <Text className="text-primary font-semibold text-base">+ Add account</Text>
             </TouchableOpacity>
           </View>
-        )}
-
-        {/* Add Account Form */}
-        {showForm && (
-          <View className="px-6 py-4 border-t border-border bg-surface">
-            <Text className="text-lg font-semibold text-foreground mb-3">New Account</Text>
-
-            {/* Account Name Input */}
-            <View className="mb-3">
-              <Text className="text-sm text-muted mb-1">Account Name</Text>
+        ) : (
+          <View className="mx-6 p-4 rounded-xl border border-border bg-surface gap-4">
+            <Text className="text-lg font-semibold text-foreground">New account</Text>
+            <View>
+              <SectionTitle>Name</SectionTitle>
               <TextInput
-                placeholder="e.g., My Checking"
+                placeholder="e.g. SBI Savings"
                 placeholderTextColor={colors.muted}
-                value={formData.name}
-                onChangeText={(text) => setFormData({ ...formData, name: text })}
-                className="bg-background border border-border rounded-lg px-4 py-3 text-foreground"
+                value={name}
+                onChangeText={setName}
+                autoFocus
+                className="bg-background border border-border rounded-xl px-4 py-3 text-foreground"
               />
             </View>
-
-            {/* Account Type Selector */}
-            <View className="mb-4">
-              <Text className="text-sm text-muted mb-2">Account Type</Text>
+            <View>
+              <SectionTitle>Type</SectionTitle>
               <View className="flex-row flex-wrap gap-2">
-                {accountTypes.map((type) => (
-                  <TouchableOpacity
-                    key={type}
-                    onPress={() => setFormData({ ...formData, type })}
-                    className={`px-4 py-2 rounded-full ${
-                      formData.type === type
-                        ? "bg-primary"
-                        : "bg-background border border-border"
-                    }`}
-                  >
-                    <Text
-                      className={`text-sm font-medium ${
-                        formData.type === type ? "text-white" : "text-foreground"
-                      }`}
-                    >
-                      {type}
-                    </Text>
-                  </TouchableOpacity>
+                {ACCOUNT_TYPES.map((t) => (
+                  <Chip key={t} label={t} active={type === t} onPress={() => setType(t)} />
                 ))}
               </View>
             </View>
-
-            {/* Action Buttons */}
+            <View>
+              <SectionTitle>Current balance (optional)</SectionTitle>
+              <TextInput
+                placeholder="0"
+                placeholderTextColor={colors.muted}
+                value={opening}
+                onChangeText={setOpening}
+                keyboardType="numbers-and-punctuation"
+                className="bg-background border border-border rounded-xl px-4 py-3 text-foreground"
+              />
+              <Text className="text-xs text-muted mt-1">What's in it right now. Use a minus sign for money owed.</Text>
+            </View>
+            {error && <Text className="text-error font-medium">{error}</Text>}
             <View className="flex-row gap-3">
               <TouchableOpacity
-                onPress={() => setShowForm(false)}
-                className="flex-1 bg-surface border border-border rounded-lg py-3 items-center"
+                onPress={() => {
+                  setShowForm(false);
+                  setError(null);
+                }}
+                className="flex-1 bg-background border border-border rounded-xl py-3 items-center"
               >
                 <Text className="text-foreground font-semibold">Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity
-                onPress={handleCreateAccount}
-                disabled={createAccountMutation.isPending}
-                className="flex-1 bg-primary rounded-lg py-3 items-center"
-              >
-                <Text className="text-white font-semibold">
-                  {createAccountMutation.isPending ? "Creating..." : "Create"}
-                </Text>
+              <TouchableOpacity onPress={create} className="flex-1 bg-primary rounded-xl py-3 items-center">
+                <Text className="text-white font-semibold">Create</Text>
               </TouchableOpacity>
             </View>
           </View>
