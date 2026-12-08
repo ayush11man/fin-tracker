@@ -31,3 +31,16 @@ npx pnpm@9 build      # static site in dist/
 ```
 
 `dist/` is a plain static single-page app. Host it anywhere (Vercel, Netlify, GitHub Pages, Cloudflare Pages). Point unknown paths at `index.html`. `vercel.json` and `netlify.toml` are already set up for that.
+
+## Android app (APK)
+
+Download the latest APK on your phone: https://github.com/ayush11man/fin-tracker/releases/latest/download/fin-tracker.apk
+(also linked from the website's Settings page). Allow Chrome to install apps when Android asks. The app keeps its own data on the phone, separate from the website. Use Settings → Download backup / Restore from backup to move data.
+
+Build a new APK (needs a free Expo account, `npx eas-cli login`):
+
+```bash
+npx eas-cli build --platform android --profile apk
+```
+
+Bump `version` and `android.versionCode` in `app.config.ts` before each new release so phones accept it as an update.

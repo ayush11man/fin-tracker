@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { TouchableOpacity, ScrollView, Text, TextInput, View } from "react-native";
+import { Linking, Platform, TouchableOpacity, ScrollView, Text, TextInput, View } from "react-native";
 
 import { Chip, ScreenHeader, SectionTitle } from "@/components/finance-ui";
 import { ScreenContainer } from "@/components/screen-container";
@@ -28,6 +28,8 @@ function toCsv(data: FinanceData) {
   );
   return ["date,type,amount,category,account,to_account,note", ...rows].join("\n");
 }
+
+const APK_URL = "https://github.com/ayush11man/fin-tracker/releases/latest/download/fin-tracker.apk";
 
 export default function SettingsScreen() {
   const colors = useColors();
@@ -175,6 +177,20 @@ export default function SettingsScreen() {
               </TouchableOpacity>
             </View>
           </View>
+
+          {Platform.OS === "web" && (
+            <View>
+              <SectionTitle>Android app</SectionTitle>
+              <View className="bg-surface border border-border rounded-xl overflow-hidden">
+                <Row
+                  title="Download the Android app (APK)"
+                  subtitle="Install on your phone. Its data is separate from this website's. Use backup/restore to move it."
+                  onPress={() => Linking.openURL(APK_URL)}
+                  last
+                />
+              </View>
+            </View>
+          )}
 
           <View>
             <SectionTitle>Your data</SectionTitle>
