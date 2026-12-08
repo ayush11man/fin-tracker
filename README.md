@@ -1,5 +1,7 @@
 # Fin Tracker
 
+**Live site:** https://fin-tracker-wine.vercel.app
+
 A personal finance tracker for income, spending and transfers across your accounts. Built with Expo (React Native + web).
 
 All data stays **on your device** (in the browser's local storage). There's no server and no login. Each phone or browser keeps its own data. Use **Settings → Download backup** now and then, because clearing browser data erases it.
