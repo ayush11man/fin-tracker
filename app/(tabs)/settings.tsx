@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Platform, TouchableOpacity, ScrollView, Share, Text, TextInput, View } from "react-native";
+import { Linking, Platform, TouchableOpacity, ScrollView, Text, TextInput, View } from "react-native";
 
 import { Chip, ScreenHeader, SectionTitle } from "@/components/finance-ui";
 import { ScreenContainer } from "@/components/screen-container";
 import { useColors } from "@/hooks/use-colors";
 import { confirmAction, notify } from "@/lib/dialogs";
+import { pickTextFile, saveTextFile } from "@/lib/file-io";
 import {
   CATEGORY_COLORS,
   CURRENCIES,
@@ -15,18 +16,6 @@ import {
   sortByDateDesc,
   useFinance,
 } from "@/lib/finance-store";
-
-function download(filename: string, text: string, mime: string) {
-  const blob = new Blob([text], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 function toCsv(data: FinanceData) {
   const acc = (id?: string) => data.accounts.find((a) => a.id === id)?.name ?? "";
@@ -40,19 +29,7 @@ function toCsv(data: FinanceData) {
   return ["date,type,amount,category,account,to_account,note", ...rows].join("\n");
 }
 
-function pickJsonFile(): Promise<string | null> {
-  return new Promise((resolve) => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = "application/json,.json";
-    input.onchange = () => {
-      const file = input.files?.[0];
-      if (!file) return resolve(null);
-      file.text().then(resolve, () => resolve(null));
-    };
-    input.click();
-  });
-}
+const APK_URL = "https://github.com/ayush11man/fin-tracker/releases/latest/download/fin-tracker.apk";
 
 export default function SettingsScreen() {
   const colors = useColors();
@@ -60,23 +37,20 @@ export default function SettingsScreen() {
   const [catName, setCatName] = useState("");
   const [catType, setCatType] = useState<CategoryType>("expense");
   const [catColor, setCatColor] = useState(CATEGORY_COLORS[0]);
-  const isWeb = Platform.OS === "web";
   const stamp = new Date().toISOString().slice(0, 10);
 
   const exportJson = async () => {
     const json = JSON.stringify(data, null, 2);
-    if (isWeb) download(`fin-tracker-backup-${stamp}.json`, json, "application/json");
-    else await Share.share({ message: json, title: "Fin Tracker backup" });
+    await saveTextFile(`fin-tracker-backup-${stamp}.json`, json, "application/json");
   };
 
   const exportCsv = async () => {
     const csv = toCsv(data);
-    if (isWeb) download(`fin-tracker-transactions-${stamp}.csv`, csv, "text/csv");
-    else await Share.share({ message: csv, title: "Fin Tracker transactions" });
+    await saveTextFile(`fin-tracker-transactions-${stamp}.csv`, csv, "text/csv");
   };
 
   const importJson = async () => {
-    const text = await pickJsonFile();
+    const text = await pickTextFile();
     if (!text) return;
     let parsed: FinanceData | null = null;
     try {
@@ -204,15 +178,29 @@ export default function SettingsScreen() {
             </View>
           </View>
 
+          {Platform.OS === "web" && (
+            <View>
+              <SectionTitle>Android app</SectionTitle>
+              <View className="bg-surface border border-border rounded-xl overflow-hidden">
+                <Row
+                  title="Download the Android app (APK)"
+                  subtitle="Install on your phone. Its data is separate from this website's. Use backup/restore to move it."
+                  onPress={() => Linking.openURL(APK_URL)}
+                  last
+                />
+              </View>
+            </View>
+          )}
+
           <View>
             <SectionTitle>Your data</SectionTitle>
             <Text className="text-xs text-muted mb-3">
-              Everything is saved only in this browser on this device. Download a backup now and then. Clearing your browser data erases it.
+              Everything is saved only on this device. Download a backup now and then. Clearing the app or browser data erases it.
             </Text>
             <View className="bg-surface border border-border rounded-xl overflow-hidden">
               <Row title="Download backup" subtitle="JSON file you can restore later" onPress={exportJson} />
               <Row title="Export transactions" subtitle="CSV for Excel / Google Sheets" onPress={exportCsv} />
-              {isWeb && <Row title="Restore from backup" subtitle="Replaces the data on this device" onPress={importJson} />}
+              <Row title="Restore from backup" subtitle="Replaces the data on this device" onPress={importJson} />
               <Row title="Erase all data" subtitle="Start fresh" onPress={reset} danger last />
             </View>
           </View>

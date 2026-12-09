@@ -1,6 +1,7 @@
 import type { ExpoConfig } from "expo/config";
 
-const bundleId = "com.app.fintracker";
+// Permanent once an app is installed/published under it.
+const bundleId = "com.ayush11man.fintracker";
 
 const config: ExpoConfig = {
   name: "Fin Tracker",
@@ -28,6 +29,7 @@ const config: ExpoConfig = {
     edgeToEdgeEnabled: true,
     predictiveBackGestureEnabled: false,
     package: bundleId,
+    versionCode: 1,
   },
   web: {
     bundler: "metro",
@@ -63,6 +65,12 @@ const config: ExpoConfig = {
       },
     ],
   ],
+  owner: "ayush11man",
+  extra: {
+    eas: {
+      projectId: "a76cb9eb-ca6a-4238-bb8e-4eca18d58a4c",
+    },
+  },
   experiments: {
     typedRoutes: true,
     reactCompiler: true,
